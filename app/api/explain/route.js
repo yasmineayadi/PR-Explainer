@@ -62,6 +62,7 @@ CHANGE TYPE: [one of: Doc fix, Bug fix, New feature, Refactor, Performance, Secu
 PR SUMMARY: [one sentence explaining what this PR does and why, in plain English, mentioning the repo/product name]
 WHAT CHANGED SHORT: [one sentence a product manager could understand, no jargon]
 WHAT CHANGED DETAIL: [2-3 sentences with more context on what specifically changed and why it matters]
+RISK LEVEL: [one word only: LOW, MEDIUM, or HIGH — based on blast radius, how many systems are affected, and whether this touches auth, data, or core functionality]
 WHAT COULD BREAK SHORT: [one sentence a CTO would care about, be specific about risk]
 WHAT COULD BREAK DETAIL: [2-3 sentences on specific failure modes, edge cases, or dependencies affected]
 WHAT TO REVIEW SHORT: [the single most important thing a reviewer should check]
@@ -85,6 +86,7 @@ WHAT TO REVIEW DETAIL: [2-3 sentences with concrete guidance on how to actually 
       prSummary: extract("PR SUMMARY"),
       whatChangedShort: extract("WHAT CHANGED SHORT"),
       whatChangedDetail: extract("WHAT CHANGED DETAIL"),
+      riskLevel: extract("RISK LEVEL"),
       whatCouldBreakShort: extract("WHAT COULD BREAK SHORT"),
       whatCouldBreakDetail: extract("WHAT COULD BREAK DETAIL"),
       whatToReviewShort: extract("WHAT TO REVIEW SHORT"),

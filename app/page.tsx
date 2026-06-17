@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-const badges = {
+const badges: Record<string, string> = {
   "Doc fix": "bg-gray-100 text-gray-600",
   "Bug fix": "bg-red-50 text-red-600",
   "New feature": "bg-blue-50 text-blue-600",
@@ -11,6 +11,8 @@ const badges = {
   "Test": "bg-green-50 text-green-600",
   "Dependency update": "bg-yellow-50 text-yellow-600",
 };
+
+const EXAMPLE_PR = "https://github.com/facebook/react/pull/32792";
 
 function SkeletonCard() {
   return (
@@ -44,10 +46,36 @@ function Skeleton() {
   );
 }
 
-function AnalysisCard({ color, label, short, detail }) {
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <button
+      onClick={handleCopy}
+      className="text-xs text-gray-300 hover:text-gray-500 transition-colors"
+      title="Copy to clipboard"
+    >
+      {copied ? "Copied ✓" : "Copy"}
+    </button>
+  );
+}
+
+function AnalysisCard({ color, label, short, detail, risk }: {
+  color: string;
+  label: string;
+  short: string;
+  detail: string;
+  risk?: string;
+}) {
   const [open, setOpen] = useState(false);
 
-  const colors = {
+  const colors: Record<string, { border: string; label: string; button: string }> = {
     blue: {
       border: "border-blue-100",
       label: "text-blue-500",
@@ -66,12 +94,27 @@ function AnalysisCard({ color, label, short, detail }) {
   };
 
   const c = colors[color];
+  const copyText = open ? `${short}\n\n${detail}` : short;
 
   return (
     <div className={`bg-white border ${c.border} rounded-xl px-5 py-4 flex flex-col gap-2`}>
-      <p className={`text-xs font-medium uppercase tracking-wide ${c.label}`}>
-        {label}
-      </p>
+      <div className="flex items-center justify-between">
+        <p className={`text-xs font-medium uppercase tracking-wide ${c.label}`}>
+          {label}
+        </p>
+        <div className="flex items-center gap-2">
+          {risk && (
+            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+              risk === "HIGH" ? "bg-red-50 text-red-600" :
+              risk === "MEDIUM" ? "bg-amber-50 text-amber-600" :
+              "bg-green-50 text-green-600"
+            }`}>
+              {risk}
+            </span>
+          )}
+          <CopyButton text={copyText} />
+        </div>
+      </div>
       <p className="text-gray-800 text-sm leading-relaxed">{short}</p>
       {open && (
         <p className="text-gray-500 text-sm leading-relaxed border-t border-gray-50 pt-2 mt-1">
@@ -90,13 +133,14 @@ function AnalysisCard({ color, label, short, detail }) {
 
 export default function Home() {
   const [url, setUrl] = useState("");
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [loadingText, setLoadingText] = useState("Pulling PR...");
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async () => {
-    if (!url) return;
+  const handleSubmit = async (submitUrl?: string) => {
+    const targetUrl = submitUrl || url;
+    if (!targetUrl) return;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -114,7 +158,7 @@ export default function Home() {
       const response = await fetch("/api/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prUrl: url }),
+        body: JSON.stringify({ prUrl: targetUrl }),
       });
 
       const data = await response.json();
@@ -133,6 +177,11 @@ export default function Home() {
     }
   };
 
+  const handleExample = () => {
+    setUrl(EXAMPLE_PR);
+    handleSubmit(EXAMPLE_PR);
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 py-16 px-4">
       <div className="max-w-3xl mx-auto">
@@ -145,7 +194,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="flex gap-3 mb-10">
+        <div className="flex gap-3 mb-2">
           <input
             type="text"
             value={url}
@@ -155,13 +204,24 @@ export default function Home() {
             className="flex-1 px-4 py-3 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 placeholder-gray-400"
           />
           <button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={loading || !url}
-            className="px-5 py-3 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-w-[130px] text-center"
+            className="px-5 py-3 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-w-[140px] text-center"
           >
             {loading ? loadingText : "Explain"}
           </button>
         </div>
+
+        <p className="text-xs text-gray-400 mb-10">
+          No PR handy?{" "}
+          <button
+            onClick={handleExample}
+            disabled={loading}
+            className="text-gray-500 underline hover:text-gray-700 transition-colors disabled:opacity-40"
+          >
+            Try an example
+          </button>
+        </p>
 
         {error && (
           <div className="bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-3 rounded-lg mb-6">
@@ -199,6 +259,7 @@ export default function Home() {
                 label="What could break"
                 short={result.whatCouldBreakShort}
                 detail={result.whatCouldBreakDetail}
+                risk={result.riskLevel}
               />
               <AnalysisCard
                 color="green"
