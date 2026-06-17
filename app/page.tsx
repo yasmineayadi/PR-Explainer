@@ -229,6 +229,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [loadingText, setLoadingText] = useState("Pulling PR...");
   const [error, setError] = useState<string | null>(null);
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [slackStatus, setSlackStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   const handleSubmit = async (submitUrl?: string) => {
     const targetUrl = submitUrl || url;
@@ -236,6 +238,7 @@ export default function Home() {
     setLoading(true);
     setError(null);
     setResult(null);
+    setSlackStatus("idle");
     setLoadingText("Pulling PR...");
 
     const t1 = setTimeout(() => {
@@ -272,6 +275,41 @@ export default function Home() {
   const handleExample = () => {
     setUrl(EXAMPLE_PR);
     handleSubmit(EXAMPLE_PR);
+  };
+
+  const handleSlack = async () => {
+    if (!webhookUrl || !result) return;
+    setSlackStatus("sending");
+
+    try {
+      const response = await fetch("/api/slack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          webhookUrl,
+          prTitle: result.prTitle,
+          repo: result.repo,
+          prAuthor: result.prAuthor,
+          changeType: result.changeType,
+          prSummary: result.prSummary,
+          whatChangedShort: result.whatChangedShort,
+          whatCouldBreakShort: result.whatCouldBreakShort,
+          whatToReviewShort: result.whatToReviewShort,
+          riskLevel: result.riskLevel,
+          prUrl: url || EXAMPLE_PR,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.error) {
+        setSlackStatus("error");
+      } else {
+        setSlackStatus("sent");
+        setTimeout(() => setSlackStatus("idle"), 3000);
+      }
+    } catch {
+      setSlackStatus("error");
+    }
   };
 
   return (
@@ -372,6 +410,34 @@ export default function Home() {
               short={result.whatToReviewShort}
               detail={result.whatToReviewDetail}
             />
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-5">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">
+                Send to Slack
+              </p>
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  placeholder="https://hooks.slack.com/services/..."
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent placeholder-gray-400"
+                />
+                <button
+                  onClick={handleSlack}
+                  disabled={!webhookUrl || slackStatus === "sending"}
+                  className="px-4 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                >
+                  {slackStatus === "sending" ? "Sending..." :
+                   slackStatus === "sent" ? "Sent ✓" :
+                   slackStatus === "error" ? "Failed — retry" :
+                   "Send"}
+                </button>
+              </div>
+              <p className="text-xs text-gray-400 mt-2">
+                Paste your Slack incoming webhook URL to share this analysis with your team.
+              </p>
+            </div>
           </div>
         )}
       </div>
