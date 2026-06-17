@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import React, { useState } from "react";
 
 const badges: Record<string, string> = {
   "Doc fix": "bg-gray-100 text-gray-600",
@@ -16,7 +16,7 @@ const EXAMPLE_PR = "https://github.com/facebook/react/pull/32792";
 
 function SkeletonCard() {
   return (
-    <div className="bg-white border border-gray-100 rounded-xl px-5 py-4 flex flex-col gap-3 animate-pulse">
+    <div className="bg-white rounded-2xl p-6 flex flex-col gap-3 animate-pulse shadow-sm border border-gray-100">
       <div className="h-3 w-24 bg-gray-100 rounded-full" />
       <div className="h-4 w-full bg-gray-100 rounded-full" />
       <div className="h-4 w-3/4 bg-gray-100 rounded-full" />
@@ -28,21 +28,81 @@ function SkeletonCard() {
 function Skeleton() {
   return (
     <div className="space-y-4">
-      <div className="bg-white border border-gray-100 rounded-xl px-5 py-4 animate-pulse flex flex-col gap-3">
+      <div className="bg-white rounded-2xl p-6 animate-pulse flex flex-col gap-3 shadow-sm border border-gray-100">
         <div className="flex items-center gap-2">
           <div className="h-5 w-16 bg-gray-100 rounded-full" />
           <div className="h-4 w-24 bg-gray-100 rounded-full" />
         </div>
-        <div className="h-4 w-full bg-gray-100 rounded-full" />
+        <div className="h-5 w-full bg-gray-100 rounded-full" />
         <div className="h-4 w-2/3 bg-gray-100 rounded-full" />
         <div className="h-3 w-32 bg-gray-100 rounded-full" />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
-      </div>
+      <SkeletonCard />
+      <SkeletonCard />
+      <SkeletonCard />
     </div>
+  );
+}
+
+function parseBullets(text: string): string[] {
+  return text
+    .split(/•|\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function renderInline(str: string): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  const regex = /\*\*(.+?)\*\*|`(.+?)`/g;
+  let last = 0;
+  let match;
+  while ((match = regex.exec(str)) !== null) {
+    if (match.index > last) {
+      result.push(str.slice(last, match.index));
+    }
+    if (match[1] !== undefined) {
+      result.push(
+        <strong key={match.index} className="text-gray-700 font-medium">
+          {match[1]}
+        </strong>
+      );
+    } else if (match[2] !== undefined) {
+      result.push(
+        <code key={match.index} className="text-gray-700 font-medium bg-gray-100 px-1 py-0.5 rounded text-xs">
+          {match[2]}
+        </code>
+      );
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < str.length) {
+    result.push(str.slice(last));
+  }
+  return result;
+}
+
+function renderDetail(text: string) {
+  const bullets = parseBullets(text);
+
+  if (bullets.length <= 1) {
+    return (
+      <p className="text-sm text-gray-500 leading-relaxed">
+        {renderInline(text)}
+      </p>
+    );
+  }
+
+  return (
+    <ul className="space-y-2.5">
+      {bullets.map((bullet, i) => (
+        <li key={i} className="flex gap-2.5 text-sm text-gray-500 leading-relaxed">
+          <span className="mt-2 w-1.5 h-1.5 rounded-full bg-gray-300 shrink-0" />
+          <span className="flex-1 min-w-0">
+            {renderInline(bullet)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -58,10 +118,19 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="text-xs text-gray-300 hover:text-gray-500 transition-colors"
+      className="text-gray-300 hover:text-gray-500 transition-colors"
       title="Copy to clipboard"
     >
-      {copied ? "Copied ✓" : "Copy"}
+      {copied ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-green-500">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
     </button>
   );
 }
@@ -75,58 +144,81 @@ function AnalysisCard({ color, label, short, detail, risk }: {
 }) {
   const [open, setOpen] = useState(false);
 
-  const colors: Record<string, { border: string; label: string; button: string }> = {
+  const colorMap: Record<string, { border: string; accent: string; label: string }> = {
     blue: {
-      border: "border-blue-100",
+      border: "border-gray-100",
+      accent: "border-l-blue-400",
       label: "text-blue-500",
-      button: "text-blue-400 hover:text-blue-600",
     },
     amber: {
-      border: "border-amber-100",
+      border: "border-gray-100",
+      accent: "border-l-amber-400",
       label: "text-amber-500",
-      button: "text-amber-400 hover:text-amber-600",
     },
     green: {
-      border: "border-green-100",
+      border: "border-gray-100",
+      accent: "border-l-green-400",
       label: "text-green-500",
-      button: "text-green-400 hover:text-green-600",
     },
   };
 
-  const c = colors[color];
-  const copyText = open ? `${short}\n\n${detail}` : short;
+  const riskColors: Record<string, string> = {
+    HIGH: "bg-red-50 text-red-600",
+    MEDIUM: "bg-amber-50 text-amber-600",
+    LOW: "bg-green-50 text-green-600",
+  };
+
+  const c = colorMap[color];
+
+  const copyText = `${label}\n\n${short}\n\n${parseBullets(detail)
+    .map((s) => `• ${s}`)
+    .join("\n")}`;
 
   return (
-    <div className={`bg-white border ${c.border} rounded-xl px-5 py-4 flex flex-col gap-2`}>
-      <div className="flex items-center justify-between">
-        <p className={`text-xs font-medium uppercase tracking-wide ${c.label}`}>
-          {label}
-        </p>
-        <div className="flex items-center gap-2">
-          {risk && (
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-              risk === "HIGH" ? "bg-red-50 text-red-600" :
-              risk === "MEDIUM" ? "bg-amber-50 text-amber-600" :
-              "bg-green-50 text-green-600"
-            }`}>
-              {risk}
-            </span>
-          )}
+    <div className={`bg-white rounded-2xl shadow-sm border ${c.border} border-l-4 ${c.accent} overflow-hidden`}>
+      <div className="px-6 py-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <p className={`text-xs font-semibold uppercase tracking-widest ${c.label}`}>
+              {label}
+            </p>
+            {risk && (
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${riskColors[risk] || "bg-gray-100 text-gray-600"}`}>
+                {risk} risk
+              </span>
+            )}
+          </div>
           <CopyButton text={copyText} />
         </div>
+
+        <p className="text-gray-800 text-sm leading-relaxed">{short}</p>
+
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors self-start"
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+          {open ? "Hide details" : "Show details"}
+        </button>
+
+        {open && (
+          <div className="border-t border-gray-50 pt-4 w-full overflow-hidden">
+            {renderDetail(detail)}
+          </div>
+        )}
       </div>
-      <p className="text-gray-800 text-sm leading-relaxed">{short}</p>
-      {open && (
-        <p className="text-gray-500 text-sm leading-relaxed border-t border-gray-50 pt-2 mt-1">
-          {detail}
-        </p>
-      )}
-      <button
-        onClick={() => setOpen(!open)}
-        className={`text-xs ${c.button} text-left mt-1 transition-colors`}
-      >
-        {open ? "Show less ↑" : "See details ↓"}
-      </button>
     </div>
   );
 }
@@ -183,14 +275,23 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 py-16 px-4">
-      <div className="max-w-3xl mx-auto">
-        <div className="mb-10">
-          <h1 className="text-3xl font-semibold text-gray-900 mb-2">
-            PR Explainer
+    <main className="min-h-screen bg-gray-50 py-20 px-4" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+      <div className="max-w-2xl mx-auto">
+        <div className="mb-12">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-7 h-7 rounded-lg bg-gray-900 flex items-center justify-center">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="16 18 22 12 16 6" />
+                <polyline points="8 6 2 12 8 18" />
+              </svg>
+            </div>
+            <span className="text-sm font-semibold text-gray-900 tracking-tight">PR Explainer</span>
+          </div>
+          <h1 className="text-4xl font-bold text-gray-900 mb-3 tracking-tight leading-tight">
+            Understand any PR<br />in seconds
           </h1>
-          <p className="text-gray-500 text-base">
-            Paste a public GitHub PR URL and get a plain-English breakdown instantly.
+          <p className="text-gray-500 text-lg leading-relaxed">
+            Paste a public GitHub PR URL and get an instant breakdown — what changed, what could break, and what to review before merging.
           </p>
         </div>
 
@@ -201,30 +302,30 @@ export default function Home() {
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
             placeholder="https://github.com/owner/repo/pull/123"
-            className="flex-1 px-4 py-3 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 placeholder-gray-400"
+            className="flex-1 px-4 py-3.5 rounded-xl border border-gray-200 bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent placeholder-gray-400 shadow-sm"
           />
           <button
             onClick={() => handleSubmit()}
             disabled={loading || !url}
-            className="px-5 py-3 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-w-[140px] text-center"
+            className="px-6 py-3.5 bg-gray-900 text-white text-sm font-medium rounded-xl hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-w-[150px] text-center shadow-sm"
           >
-            {loading ? loadingText : "Explain"}
+            {loading ? loadingText : "Explain →"}
           </button>
         </div>
 
-        <p className="text-xs text-gray-400 mb-10">
+        <p className="text-xs text-gray-400 mb-12">
           No PR handy?{" "}
           <button
             onClick={handleExample}
             disabled={loading}
-            className="text-gray-500 underline hover:text-gray-700 transition-colors disabled:opacity-40"
+            className="text-gray-500 underline underline-offset-2 hover:text-gray-700 transition-colors disabled:opacity-40"
           >
             Try an example
           </button>
         </p>
 
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-3 rounded-lg mb-6">
+          <div className="bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-3 rounded-xl mb-6">
             {error}
           </div>
         )}
@@ -233,41 +334,44 @@ export default function Home() {
 
         {result && !loading && (
           <div className="space-y-4">
-            <div className="bg-white border border-gray-100 rounded-xl px-5 py-4">
-              <div className="flex items-center gap-2 mb-2">
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badges[result.changeType] || "bg-gray-100 text-gray-600"}`}>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-5">
+              <div className="flex items-center gap-2 mb-3">
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badges[result.changeType] || "bg-gray-100 text-gray-600"}`}>
                   {result.changeType}
                 </span>
-                <span className="text-gray-400 text-xs">{result.repo}</span>
+                <span className="text-gray-400 text-xs font-medium">{result.repo}</span>
               </div>
-              <p className="text-gray-900 font-medium text-sm mb-1">{result.prTitle}</p>
+              <p className="text-gray-900 font-semibold text-base mb-1.5 leading-snug">{result.prTitle}</p>
               <p className="text-gray-500 text-sm leading-relaxed">{result.prSummary}</p>
-              <p className="text-gray-400 text-xs mt-2">
-                by {result.prAuthor} · {result.filesChanged} files · +{result.additions} −{result.deletions}
-              </p>
+              <div className="flex items-center gap-3 mt-3 pt-3 border-t border-gray-50">
+                <span className="text-gray-400 text-xs">by {result.prAuthor}</span>
+                <span className="text-gray-200">·</span>
+                <span className="text-gray-400 text-xs">{result.filesChanged} files</span>
+                <span className="text-gray-200">·</span>
+                <span className="text-green-500 text-xs font-medium">+{result.additions}</span>
+                <span className="text-red-400 text-xs font-medium">−{result.deletions}</span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <AnalysisCard
-                color="blue"
-                label="What changed"
-                short={result.whatChangedShort}
-                detail={result.whatChangedDetail}
-              />
-              <AnalysisCard
-                color="amber"
-                label="What could break"
-                short={result.whatCouldBreakShort}
-                detail={result.whatCouldBreakDetail}
-                risk={result.riskLevel}
-              />
-              <AnalysisCard
-                color="green"
-                label="What to review"
-                short={result.whatToReviewShort}
-                detail={result.whatToReviewDetail}
-              />
-            </div>
+            <AnalysisCard
+              color="blue"
+              label="What changed"
+              short={result.whatChangedShort}
+              detail={result.whatChangedDetail}
+            />
+            <AnalysisCard
+              color="amber"
+              label="What could break"
+              short={result.whatCouldBreakShort}
+              detail={result.whatCouldBreakDetail}
+              risk={result.riskLevel}
+            />
+            <AnalysisCard
+              color="green"
+              label="What to review"
+              short={result.whatToReviewShort}
+              detail={result.whatToReviewDetail}
+            />
           </div>
         )}
       </div>
