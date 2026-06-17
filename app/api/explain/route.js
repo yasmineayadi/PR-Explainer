@@ -44,15 +44,12 @@ export async function POST(request) {
     const diff = await diffResponse.text();
     const truncatedDiff = diff.slice(0, 8000);
 
-    const prompt = `You are a senior engineer reviewing a pull request. Based on the PR title, description, and code diff below, provide exactly three things:
-
-1. WHAT CHANGED: One sentence a product manager could understand. No jargon.
-2. WHAT COULD BREAK: One sentence a CTO would care about. Be specific about risk.
-3. WHAT TO REVIEW: The single most important thing a code reviewer should check before approving.
+    const prompt = `You are a senior engineer reviewing a pull request. Based on the PR title, description, and code diff below, provide a structured analysis.
 
 PR Title: ${prData.title}
 PR Description: ${prData.body || "No description provided"}
 PR Author: ${prData.user.login}
+Repo: ${owner}/${repo}
 Files changed: ${prData.changed_files}
 Lines added: ${prData.additions}
 Lines removed: ${prData.deletions}
@@ -60,10 +57,15 @@ Lines removed: ${prData.deletions}
 Code diff:
 ${truncatedDiff}
 
-Respond in exactly this format:
-WHAT CHANGED: [your answer]
-WHAT COULD BREAK: [your answer]
-WHAT TO REVIEW: [your answer]`;
+Respond in exactly this format with no extra text:
+CHANGE TYPE: [one of: Doc fix, Bug fix, New feature, Refactor, Performance, Security, Test, Dependency update]
+PR SUMMARY: [one sentence explaining what this PR does and why, in plain English, mentioning the repo/product name]
+WHAT CHANGED SHORT: [one sentence a product manager could understand, no jargon]
+WHAT CHANGED DETAIL: [2-3 sentences with more context on what specifically changed and why it matters]
+WHAT COULD BREAK SHORT: [one sentence a CTO would care about, be specific about risk]
+WHAT COULD BREAK DETAIL: [2-3 sentences on specific failure modes, edge cases, or dependencies affected]
+WHAT TO REVIEW SHORT: [the single most important thing a reviewer should check]
+WHAT TO REVIEW DETAIL: [2-3 sentences with concrete guidance on how to actually do that review]`;
 
     const message = await client.messages.create({
       model: "claude-sonnet-4-6",
@@ -73,16 +75,23 @@ WHAT TO REVIEW: [your answer]`;
 
     const text = message.content[0].text;
 
-    const whatChanged = text.match(/WHAT CHANGED: (.+)/)?.[1] || "";
-    const whatCouldBreak = text.match(/WHAT COULD BREAK: (.+)/)?.[1] || "";
-    const whatToReview = text.match(/WHAT TO REVIEW: (.+)/)?.[1] || "";
+    const extract = (key) => {
+      const match = text.match(new RegExp(`${key}: (.+)`));
+      return match ? match[1].trim() : "";
+    };
 
     return Response.json({
-      whatChanged,
-      whatCouldBreak,
-      whatToReview,
+      changeType: extract("CHANGE TYPE"),
+      prSummary: extract("PR SUMMARY"),
+      whatChangedShort: extract("WHAT CHANGED SHORT"),
+      whatChangedDetail: extract("WHAT CHANGED DETAIL"),
+      whatCouldBreakShort: extract("WHAT COULD BREAK SHORT"),
+      whatCouldBreakDetail: extract("WHAT COULD BREAK DETAIL"),
+      whatToReviewShort: extract("WHAT TO REVIEW SHORT"),
+      whatToReviewDetail: extract("WHAT TO REVIEW DETAIL"),
       prTitle: prData.title,
       prAuthor: prData.user.login,
+      repo: `${owner}/${repo}`,
       filesChanged: prData.changed_files,
       additions: prData.additions,
       deletions: prData.deletions,

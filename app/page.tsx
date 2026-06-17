@@ -1,10 +1,98 @@
 "use client";
 import { useState } from "react";
 
+const badges = {
+  "Doc fix": "bg-gray-100 text-gray-600",
+  "Bug fix": "bg-red-50 text-red-600",
+  "New feature": "bg-blue-50 text-blue-600",
+  "Refactor": "bg-purple-50 text-purple-600",
+  "Performance": "bg-orange-50 text-orange-600",
+  "Security": "bg-red-100 text-red-700",
+  "Test": "bg-green-50 text-green-600",
+  "Dependency update": "bg-yellow-50 text-yellow-600",
+};
+
+function SkeletonCard() {
+  return (
+    <div className="bg-white border border-gray-100 rounded-xl px-5 py-4 flex flex-col gap-3 animate-pulse">
+      <div className="h-3 w-24 bg-gray-100 rounded-full" />
+      <div className="h-4 w-full bg-gray-100 rounded-full" />
+      <div className="h-4 w-3/4 bg-gray-100 rounded-full" />
+      <div className="h-3 w-16 bg-gray-100 rounded-full mt-1" />
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-gray-100 rounded-xl px-5 py-4 animate-pulse flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-16 bg-gray-100 rounded-full" />
+          <div className="h-4 w-24 bg-gray-100 rounded-full" />
+        </div>
+        <div className="h-4 w-full bg-gray-100 rounded-full" />
+        <div className="h-4 w-2/3 bg-gray-100 rounded-full" />
+        <div className="h-3 w-32 bg-gray-100 rounded-full" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <SkeletonCard />
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+    </div>
+  );
+}
+
+function AnalysisCard({ color, label, short, detail }) {
+  const [open, setOpen] = useState(false);
+
+  const colors = {
+    blue: {
+      border: "border-blue-100",
+      label: "text-blue-500",
+      button: "text-blue-400 hover:text-blue-600",
+    },
+    amber: {
+      border: "border-amber-100",
+      label: "text-amber-500",
+      button: "text-amber-400 hover:text-amber-600",
+    },
+    green: {
+      border: "border-green-100",
+      label: "text-green-500",
+      button: "text-green-400 hover:text-green-600",
+    },
+  };
+
+  const c = colors[color];
+
+  return (
+    <div className={`bg-white border ${c.border} rounded-xl px-5 py-4 flex flex-col gap-2`}>
+      <p className={`text-xs font-medium uppercase tracking-wide ${c.label}`}>
+        {label}
+      </p>
+      <p className="text-gray-800 text-sm leading-relaxed">{short}</p>
+      {open && (
+        <p className="text-gray-500 text-sm leading-relaxed border-t border-gray-50 pt-2 mt-1">
+          {detail}
+        </p>
+      )}
+      <button
+        onClick={() => setOpen(!open)}
+        className={`text-xs ${c.button} text-left mt-1 transition-colors`}
+      >
+        {open ? "Show less ↑" : "See details ↓"}
+      </button>
+    </div>
+  );
+}
+
 export default function Home() {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loadingText, setLoadingText] = useState("Pulling PR...");
   const [error, setError] = useState(null);
 
   const handleSubmit = async () => {
@@ -12,6 +100,15 @@ export default function Home() {
     setLoading(true);
     setError(null);
     setResult(null);
+    setLoadingText("Pulling PR...");
+
+    const t1 = setTimeout(() => {
+      setLoadingText("Analyzing diff...");
+      const t2 = setTimeout(() => {
+        setLoadingText("Summarizing...");
+      }, 3000);
+      (window as any)._t2 = t2;
+    }, 3000);
 
     try {
       const response = await fetch("/api/explain", {
@@ -30,19 +127,21 @@ export default function Home() {
     } catch (err) {
       setError("Something went wrong. Try again.");
     } finally {
+      clearTimeout(t1);
+      clearTimeout((window as any)._t2);
       setLoading(false);
     }
   };
 
   return (
     <main className="min-h-screen bg-gray-50 py-16 px-4">
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-3xl mx-auto">
         <div className="mb-10">
           <h1 className="text-3xl font-semibold text-gray-900 mb-2">
             PR Explainer
           </h1>
           <p className="text-gray-500 text-base">
-            Paste a public GitHub PR URL and get a plain-English breakdown in seconds.
+            Paste a public GitHub PR URL and get a plain-English breakdown instantly.
           </p>
         </div>
 
@@ -58,9 +157,9 @@ export default function Home() {
           <button
             onClick={handleSubmit}
             disabled={loading || !url}
-            className="px-5 py-3 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-5 py-3 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-w-[130px] text-center"
           >
-            {loading ? "Analyzing..." : "Explain"}
+            {loading ? loadingText : "Explain"}
           </button>
         </div>
 
@@ -70,43 +169,43 @@ export default function Home() {
           </div>
         )}
 
-        {result && (
+        {loading && <Skeleton />}
+
+        {result && !loading && (
           <div className="space-y-4">
-            <div className="bg-white border border-gray-100 rounded-lg px-5 py-4">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">
-                PR
-              </p>
-              <p className="text-gray-900 font-medium">{result.prTitle}</p>
-              <p className="text-gray-400 text-sm mt-1">
-                by {result.prAuthor} · {result.filesChanged} files · +{result.additions} -{result.deletions}
-              </p>
-            </div>
-
-            <div className="bg-white border border-gray-100 rounded-lg px-5 py-4">
-              <p className="text-xs font-medium text-blue-500 uppercase tracking-wide mb-2">
-                What changed
-              </p>
-              <p className="text-gray-800 text-sm leading-relaxed">
-                {result.whatChanged}
+            <div className="bg-white border border-gray-100 rounded-xl px-5 py-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badges[result.changeType] || "bg-gray-100 text-gray-600"}`}>
+                  {result.changeType}
+                </span>
+                <span className="text-gray-400 text-xs">{result.repo}</span>
+              </div>
+              <p className="text-gray-900 font-medium text-sm mb-1">{result.prTitle}</p>
+              <p className="text-gray-500 text-sm leading-relaxed">{result.prSummary}</p>
+              <p className="text-gray-400 text-xs mt-2">
+                by {result.prAuthor} · {result.filesChanged} files · +{result.additions} −{result.deletions}
               </p>
             </div>
 
-            <div className="bg-white border border-gray-100 rounded-lg px-5 py-4">
-              <p className="text-xs font-medium text-amber-500 uppercase tracking-wide mb-2">
-                What could break
-              </p>
-              <p className="text-gray-800 text-sm leading-relaxed">
-                {result.whatCouldBreak}
-              </p>
-            </div>
-
-            <div className="bg-white border border-gray-100 rounded-lg px-5 py-4">
-              <p className="text-xs font-medium text-green-500 uppercase tracking-wide mb-2">
-                What to review
-              </p>
-              <p className="text-gray-800 text-sm leading-relaxed">
-                {result.whatToReview}
-              </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <AnalysisCard
+                color="blue"
+                label="What changed"
+                short={result.whatChangedShort}
+                detail={result.whatChangedDetail}
+              />
+              <AnalysisCard
+                color="amber"
+                label="What could break"
+                short={result.whatCouldBreakShort}
+                detail={result.whatCouldBreakDetail}
+              />
+              <AnalysisCard
+                color="green"
+                label="What to review"
+                short={result.whatToReviewShort}
+                detail={result.whatToReviewDetail}
+              />
             </div>
           </div>
         )}
